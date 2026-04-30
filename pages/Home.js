@@ -1,362 +1,698 @@
 // pages/Home.js
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
 import {
-  View,
-  Text,
-  StyleSheet,
+  ActivityIndicator,
+  Modal,
+  Platform,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import Container from '../components/Container';
 
-export default function Home({ navigation }) {
-  // Função para fazer logout
+const API_URL = Platform.OS === 'android' ? 'http://10.0.2.2/api' : 'http://127.0.0.1/api';
+const API_HEADERS = {
+  Accept: 'application/json',
+  Host: 'loja-de-aluguel-de-carros.test',
+};
+
+const colors = {
+  black: '#111111',
+  charcoal: '#1C1C1C',
+  graphite: '#2B2B2B',
+  gray: '#8A8A8A',
+  lightGray: '#E7E7E7',
+  yellow: '#FFD23F',
+  orange: '#FF8A00',
+  white: '#FFFFFF',
+};
+
+const navItems = [
+  { key: 'home', label: 'Inicio', icon: 'home' },
+  { key: 'buscar', label: 'Buscar', icon: 'search' },
+  { key: 'reservas', label: 'Reservas', icon: 'event-available' },
+  { key: 'favoritos', label: 'Favoritos', icon: 'favorite' },
+  { key: 'perfil', label: 'Perfil', icon: 'person' },
+];
+
+const sidebarItems = [
+  { key: 'home', label: 'Painel', icon: 'dashboard' },
+  { key: 'buscar', label: 'Carros', icon: 'directions-car' },
+  { key: 'reservas', label: 'Minhas reservas', icon: 'event-note' },
+  { key: 'favoritos', label: 'Favoritos', icon: 'star' },
+  { key: 'perfil', label: 'Minha conta', icon: 'account-circle' },
+];
+
+export default function Home({ navigation, route }) {
+  const [activeTab, setActiveTab] = useState('home');
+  const [sidebarVisible, setSidebarVisible] = useState(false);
+  const [carros, setCarros] = useState([]);
+  const [usuario, setUsuario] = useState(null);
+  const [loadingCarros, setLoadingCarros] = useState(false);
+  const [erroCarros, setErroCarros] = useState('');
+
+  const token = route?.params?.token;
+  const email = route?.params?.email;
+
+  useEffect(() => {
+    buscarCarros();
+    if (token) {
+      buscarUsuario(token);
+    }
+  }, []);
+
+  const buscarCarros = async () => {
+    setLoadingCarros(true);
+    setErroCarros('');
+
+    try {
+      const response = await axios.get(`${API_URL}/todos_carros`, {
+        headers: API_HEADERS,
+      });
+
+      if (response.data?.erro === 's') {
+        setErroCarros(response.data?.msg || 'Nao foi possivel carregar os carros.');
+        return;
+      }
+
+      setCarros(response.data?.carros || response.data?.carro || []);
+    } catch (error) {
+      console.log('ERRO CARROS', error.response?.data || error.message);
+      setErroCarros('Nao foi possivel conectar ao servidor.');
+    } finally {
+      setLoadingCarros(false);
+    }
+  };
+
+  const buscarUsuario = async (tokenUsuario) => {
+    try {
+      const response = await axios.get(`${API_URL}/busca_usuario`, {
+        params: { token: tokenUsuario },
+        headers: API_HEADERS,
+      });
+
+      if (response.data?.erro === 'n') {
+        setUsuario(response.data?.usuario || null);
+      }
+    } catch (error) {
+      console.log('ERRO USUARIO', error.response?.data || error.message);
+    }
+  };
+
   const handleLogout = () => {
+    setSidebarVisible(false);
     navigation.replace('Login');
+  };
+
+  const selectTab = (key) => {
+    setActiveTab(key);
+    setSidebarVisible(false);
+  };
+
+  const activeLabel = navItems.find((item) => item.key === activeTab)?.label || 'Inicio';
+
+  const renderContent = () => {
+    if (activeTab === 'buscar') {
+      return (
+        <>
+          <Text style={styles.sectionTitle}>Carros disponiveis</Text>
+          <ApiState loading={loadingCarros} error={erroCarros} onRetry={buscarCarros} />
+          {!loadingCarros && !erroCarros && carros.map((carro) => (
+            <CarCard key={carro.id} carro={carro} />
+          ))}
+          {!loadingCarros && !erroCarros && carros.length === 0 && (
+            <InfoCard icon="directions-car" title="Nenhum carro" text="A API respondeu, mas ainda nao existem carros cadastrados." />
+          )}
+        </>
+      );
+    }
+
+    if (activeTab === 'reservas') {
+      return (
+        <>
+          <Text style={styles.sectionTitle}>Minhas reservas</Text>
+          <InfoCard icon="event-available" title="Reserva ativa" text="Retirada hoje as 14:00 - Unidade Centro" />
+          <InfoCard icon="history" title="Historico" text="Voce ainda nao possui reservas finalizadas." />
+        </>
+      );
+    }
+
+    if (activeTab === 'favoritos') {
+      return (
+        <>
+          <Text style={styles.sectionTitle}>Favoritos</Text>
+        <CarCard carro={carros[0]} />
+          <InfoCard icon="notifications" title="Alerta de preco" text="Salve carros para acompanhar novas ofertas." />
+        </>
+      );
+    }
+
+    if (activeTab === 'perfil') {
+      return (
+        <>
+          <Text style={styles.sectionTitle}>Perfil</Text>
+          <InfoCard
+            icon="person"
+            title={usuario?.nome || 'Usuario'}
+            text={usuario?.email || email || 'Dados pessoais, documentos e pagamentos.'}
+          />
+          {usuario?.telefone && (
+            <InfoCard icon="phone" title="Telefone" text={usuario.telefone} />
+          )}
+          <TouchableOpacity style={styles.secondaryButton} onPress={handleLogout}>
+            <MaterialIcons name="logout" size={20} color={colors.black} />
+            <Text style={styles.secondaryButtonText}>Sair da conta</Text>
+          </TouchableOpacity>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <View style={styles.hero}>
+          <View style={styles.heroText}>
+          <Text style={styles.heroEyebrow}>Aluguel de carros</Text>
+            <Text style={styles.heroTitle}>{email ? 'Bem-vindo de volta.' : 'Escolha, reserve e dirija.'}</Text>
+            <Text style={styles.heroSubtitle}>
+              {email || 'Ofertas com retirada rapida, suporte local e carros revisados.'}
+            </Text>
+          </View>
+          <View style={styles.heroIcon}>
+            <MaterialIcons name="local-taxi" size={56} color={colors.black} />
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>Atalhos</Text>
+        <View style={styles.quickGrid}>
+          <QuickAction icon="search" label="Buscar" onPress={() => selectTab('buscar')} />
+          <QuickAction icon="event" label="Reservas" onPress={() => selectTab('reservas')} />
+          <QuickAction icon="star" label="Favoritos" onPress={() => selectTab('favoritos')} />
+        </View>
+
+        <Text style={styles.sectionTitle}>Destaques</Text>
+        <ApiState loading={loadingCarros} error={erroCarros} onRetry={buscarCarros} />
+        {!loadingCarros && !erroCarros && carros.slice(0, 2).map((carro) => (
+          <CarCard key={carro.id} carro={carro} />
+        ))}
+        {!loadingCarros && !erroCarros && carros.length === 0 && (
+          <InfoCard icon="directions-car" title="Frota vazia" text="Cadastre carros no Laravel para eles aparecerem aqui." />
+        )}
+      </>
+    );
   };
 
   return (
     <Container>
-      <StatusBar backgroundColor="#F8F9FA" barStyle="dark-content" />
-      
-      {/* Header com saudação e logout */}
+      <StatusBar backgroundColor={colors.black} barStyle="light-content" />
+
       <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Olá,</Text>
-          <Text style={styles.userName}>Usuário</Text>
+        <TouchableOpacity style={styles.iconButton} onPress={() => setSidebarVisible(true)}>
+          <MaterialIcons name="menu" size={26} color={colors.yellow} />
+        </TouchableOpacity>
+
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Drive Rent</Text>
+          <Text style={styles.headerSubtitle}>{activeLabel}</Text>
         </View>
-        <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
-          <MaterialIcons name="logout" size={24} color="#6C757D" />
+
+        <TouchableOpacity style={styles.iconButton} onPress={() => selectTab('perfil')}>
+          <MaterialIcons name="person" size={24} color={colors.yellow} />
         </TouchableOpacity>
       </View>
 
-      <ScrollView 
+      <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Card de boas-vindas */}
-        <View style={styles.welcomeCard}>
-          <MaterialIcons name="celebration" size={40} color="#6C757D" />
-          <Text style={styles.welcomeTitle}>Bem-vindo à Rede Social!</Text>
-          <Text style={styles.welcomeText}>
-            Conecte-se com amigos e compartilhe momentos especiais
-          </Text>
-        </View>
-
-        {/* Grid de funcionalidades */}
-        <Text style={styles.sectionTitle}>Funcionalidades</Text>
-        
-        <View style={styles.grid}>
-          {/* Perfil */}
-          <TouchableOpacity style={styles.gridItem}>
-            <View style={styles.gridIcon}>
-              <MaterialIcons name="person" size={30} color="#6C757D" />
-            </View>
-            <Text style={styles.gridText}>Perfil</Text>
-          </TouchableOpacity>
-
-          {/* Amigos */}
-          <TouchableOpacity style={styles.gridItem}>
-            <View style={styles.gridIcon}>
-              <MaterialIcons name="people" size={30} color="#6C757D" />
-            </View>
-            <Text style={styles.gridText}>Amigos</Text>
-          </TouchableOpacity>
-
-          {/* Mensagens */}
-          <TouchableOpacity style={styles.gridItem}>
-            <View style={styles.gridIcon}>
-              <MaterialIcons name="chat" size={30} color="#6C757D" />
-            </View>
-            <Text style={styles.gridText}>Mensagens</Text>
-          </TouchableOpacity>
-
-          {/* Fotos */}
-          <TouchableOpacity style={styles.gridItem}>
-            <View style={styles.gridIcon}>
-              <MaterialIcons name="photo" size={30} color="#6C757D" />
-            </View>
-            <Text style={styles.gridText}>Fotos</Text>
-          </TouchableOpacity>
-
-          {/* Notificações */}
-          <TouchableOpacity style={styles.gridItem}>
-            <View style={styles.gridIcon}>
-              <MaterialIcons name="notifications" size={30} color="#6C757D" />
-            </View>
-            <Text style={styles.gridText}>Notificações</Text>
-          </TouchableOpacity>
-
-          {/* Configurações */}
-          <TouchableOpacity style={styles.gridItem}>
-            <View style={styles.gridIcon}>
-              <MaterialIcons name="settings" size={30} color="#6C757D" />
-            </View>
-            <Text style={styles.gridText}>Configurações</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Feed de atividades */}
-        <Text style={styles.sectionTitle}>Feed de Atividades</Text>
-        
-        {/* Post 1 */}
-        <View style={styles.postCard}>
-          <View style={styles.postHeader}>
-            <View style={styles.postAvatar}>
-              <MaterialIcons name="person" size={20} color="#FFFFFF" />
-            </View>
-            <View>
-              <Text style={styles.postUserName}>Usuário Exemplo</Text>
-              <Text style={styles.postTime}>Há 2 horas</Text>
-            </View>
-          </View>
-          <Text style={styles.postContent}>
-            Olá pessoal! Que bom estar aqui na Rede Social Ong! 🎉
-          </Text>
-          <View style={styles.postActions}>
-            <TouchableOpacity style={styles.postAction}>
-              <MaterialIcons name="favorite-border" size={20} color="#6C757D" />
-              <Text style={styles.postActionText}>Curtir</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.postAction}>
-              <MaterialIcons name="chat-bubble-outline" size={20} color="#6C757D" />
-              <Text style={styles.postActionText}>Comentar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.postAction}>
-              <MaterialIcons name="share" size={20} color="#6C757D" />
-              <Text style={styles.postActionText}>Compartilhar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Post 2 */}
-        <View style={styles.postCard}>
-          <View style={styles.postHeader}>
-            <View style={styles.postAvatar}>
-              <MaterialIcons name="person" size={20} color="#FFFFFF" />
-            </View>
-            <View>
-              <Text style={styles.postUserName}>Outro Usuário</Text>
-              <Text style={styles.postTime}>Há 5 horas</Text>
-            </View>
-          </View>
-          <Text style={styles.postContent}>
-            Alguém mais animado para o final de semana? 🌟
-          </Text>
-          <View style={styles.postActions}>
-            <TouchableOpacity style={styles.postAction}>
-              <MaterialIcons name="favorite-border" size={20} color="#6C757D" />
-              <Text style={styles.postActionText}>Curtir</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.postAction}>
-              <MaterialIcons name="chat-bubble-outline" size={20} color="#6C757D" />
-              <Text style={styles.postActionText}>Comentar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.postAction}>
-              <MaterialIcons name="share" size={20} color="#6C757D" />
-              <Text style={styles.postActionText}>Compartilhar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        {renderContent()}
       </ScrollView>
 
-      {/* Barra de navegação inferior */}
       <View style={styles.bottomNav}>
-        <TouchableOpacity style={styles.navItem}>
-          <MaterialIcons name="home" size={28} color="#6C757D" />
-          <Text style={styles.navText}>Início</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
-          <MaterialIcons name="search" size={28} color="#ADB5BD" />
-          <Text style={[styles.navText, styles.navTextInactive]}>Buscar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
-          <MaterialIcons name="add-circle" size={28} color="#ADB5BD" />
-          <Text style={[styles.navText, styles.navTextInactive]}>Postar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
-          <MaterialIcons name="favorite" size={28} color="#ADB5BD" />
-          <Text style={[styles.navText, styles.navTextInactive]}>Atividade</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
-          <MaterialIcons name="person" size={28} color="#ADB5BD" />
-          <Text style={[styles.navText, styles.navTextInactive]}>Perfil</Text>
-        </TouchableOpacity>
+        {navItems.map((item) => {
+          const active = activeTab === item.key;
+          return (
+            <TouchableOpacity
+              key={item.key}
+              style={[styles.navItem, active && styles.navItemActive]}
+              onPress={() => selectTab(item.key)}
+            >
+              <MaterialIcons
+                name={item.icon}
+                size={24}
+                color={active ? colors.black : colors.gray}
+              />
+              <Text style={[styles.navText, active && styles.navTextActive]}>{item.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
+
+      <Modal
+        visible={sidebarVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSidebarVisible(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setSidebarVisible(false)}>
+          <View style={styles.overlay}>
+            <TouchableWithoutFeedback>
+              <View style={styles.sidebar}>
+                <View style={styles.sidebarBrand}>
+                  <View style={styles.sidebarLogo}>
+                    <MaterialIcons name="directions-car" size={30} color={colors.black} />
+                  </View>
+                  <View>
+                    <Text style={styles.sidebarTitle}>Drive Rent</Text>
+                    <Text style={styles.sidebarSubtitle}>Menu principal</Text>
+                  </View>
+                </View>
+
+                {sidebarItems.map((item) => {
+                  const active = activeTab === item.key;
+                  return (
+                    <TouchableOpacity
+                      key={item.key}
+                      style={[styles.sidebarItem, active && styles.sidebarItemActive]}
+                      onPress={() => selectTab(item.key)}
+                    >
+                      <MaterialIcons
+                        name={item.icon}
+                        size={22}
+                        color={active ? colors.black : colors.lightGray}
+                      />
+                      <Text style={[styles.sidebarText, active && styles.sidebarTextActive]}>
+                        {item.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+
+                <View style={styles.sidebarFooter}>
+                  <TouchableOpacity style={styles.logoutFullButton} onPress={handleLogout}>
+                    <MaterialIcons name="logout" size={20} color={colors.black} />
+                    <Text style={styles.logoutFullButtonText}>Sair</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
     </Container>
+  );
+}
+
+function QuickAction({ icon, label, onPress }) {
+  return (
+    <TouchableOpacity style={styles.quickAction} onPress={onPress}>
+      <MaterialIcons name={icon} size={26} color={colors.black} />
+      <Text style={styles.quickActionText}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function ApiState({ loading, error, onRetry }) {
+  if (loading) {
+    return (
+      <View style={styles.apiState}>
+        <ActivityIndicator color={colors.yellow} />
+        <Text style={styles.apiStateText}>Carregando carros...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <TouchableOpacity style={styles.apiState} onPress={onRetry}>
+        <MaterialIcons name="refresh" size={22} color={colors.orange} />
+        <Text style={styles.apiStateText}>{error}</Text>
+      </TouchableOpacity>
+    );
+  }
+
+  return null;
+}
+
+function CarCard({ carro }) {
+  const name = carro?.modelo || 'Carro indisponivel';
+  const price = carro?.valor ? `R$ ${Number(carro.valor).toFixed(2)}/dia` : 'Consultar';
+  const tag = carro?.fabricante || carro?.tipo_gasolina || 'Frota';
+
+  return (
+    <View style={styles.carCard}>
+      <View style={styles.carIcon}>
+        <MaterialIcons name="directions-car" size={34} color={colors.black} />
+      </View>
+      <View style={styles.carInfo}>
+        <Text style={styles.carName}>{name}</Text>
+        <Text style={styles.carTag}>{tag}</Text>
+      </View>
+      <Text style={styles.carPrice}>{price}</Text>
+    </View>
+  );
+}
+
+function InfoCard({ icon, title, text }) {
+  return (
+    <View style={styles.infoCard}>
+      <View style={styles.infoIcon}>
+        <MaterialIcons name={icon} size={24} color={colors.orange} />
+      </View>
+      <View style={styles.infoTextBox}>
+        <Text style={styles.infoTitle}>{title}</Text>
+        <Text style={styles.infoText}>{text}</Text>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: {
+    alignItems: 'center',
+    backgroundColor: colors.black,
+    borderBottomColor: colors.graphite,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    marginHorizontal: -20,
+    marginTop: -20,
+    paddingBottom: 14,
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 10,
-    backgroundColor: '#F8F9FA',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E9ECEF',
+    paddingTop: 22,
   },
-  greeting: {
-    fontSize: 14,
-    color: '#6C757D',
-  },
-  userName: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#212529',
-  },
-  logoutButton: {
-    padding: 8,
+  iconButton: {
+    alignItems: 'center',
+    backgroundColor: colors.charcoal,
     borderRadius: 8,
-    backgroundColor: '#E9ECEF',
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  headerCenter: {
+    alignItems: 'center',
+  },
+  headerTitle: {
+    color: colors.white,
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  headerSubtitle: {
+    color: colors.yellow,
+    fontSize: 12,
+    marginTop: 2,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 80,
+    paddingBottom: 96,
+    paddingTop: 18,
   },
-  welcomeCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 20,
+  hero: {
     alignItems: 'center',
-    marginTop: 20,
-    marginBottom: 30,
+    backgroundColor: colors.charcoal,
+    borderColor: colors.graphite,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E9ECEF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    flexDirection: 'row',
+    marginBottom: 24,
+    padding: 18,
   },
-  welcomeTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#212529',
-    marginTop: 10,
-    marginBottom: 5,
+  heroText: {
+    flex: 1,
+    paddingRight: 12,
   },
-  welcomeText: {
+  heroEyebrow: {
+    color: colors.yellow,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 8,
+    textTransform: 'uppercase',
+  },
+  heroTitle: {
+    color: colors.white,
+    fontSize: 26,
+    fontWeight: '900',
+    lineHeight: 32,
+  },
+  heroSubtitle: {
+    color: colors.lightGray,
     fontSize: 14,
-    color: '#6C757D',
-    textAlign: 'center',
+    lineHeight: 20,
+    marginTop: 10,
+  },
+  heroIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.yellow,
+    borderRadius: 8,
+    height: 90,
+    justifyContent: 'center',
+    width: 90,
   },
   sectionTitle: {
+    color: colors.white,
     fontSize: 18,
-    fontWeight: '600',
-    color: '#212529',
-    marginBottom: 15,
+    fontWeight: '800',
+    marginBottom: 14,
   },
-  grid: {
+  quickGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginBottom: 30,
+    gap: 10,
+    marginBottom: 24,
   },
-  gridItem: {
-    width: '30%',
+  quickAction: {
     alignItems: 'center',
-    marginBottom: 20,
-  },
-  gridIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#E9ECEF',
+    backgroundColor: colors.orange,
+    borderRadius: 8,
+    flex: 1,
     justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
+    minHeight: 88,
+    padding: 10,
   },
-  gridText: {
+  quickActionText: {
+    color: colors.black,
     fontSize: 12,
-    color: '#6C757D',
+    fontWeight: '800',
+    marginTop: 8,
     textAlign: 'center',
   },
-  postCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 15,
-    marginBottom: 15,
+  apiState: {
+    alignItems: 'center',
+    backgroundColor: colors.charcoal,
+    borderColor: colors.graphite,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E9ECEF',
-  },
-  postHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  postAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#6C757D',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
+    marginBottom: 12,
+    padding: 14,
   },
-  postUserName: {
+  apiStateText: {
+    color: colors.lightGray,
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 10,
+    textAlign: 'center',
+  },
+  carCard: {
+    alignItems: 'center',
+    backgroundColor: colors.charcoal,
+    borderColor: colors.graphite,
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 12,
+    padding: 14,
+  },
+  carIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.yellow,
+    borderRadius: 8,
+    height: 58,
+    justifyContent: 'center',
+    marginRight: 12,
+    width: 58,
+  },
+  carInfo: {
+    flex: 1,
+  },
+  carName: {
+    color: colors.white,
     fontSize: 16,
-    fontWeight: '600',
-    color: '#212529',
+    fontWeight: '800',
   },
-  postTime: {
+  carTag: {
+    color: colors.gray,
     fontSize: 12,
-    color: '#ADB5BD',
+    marginTop: 4,
   },
-  postContent: {
+  carPrice: {
+    color: colors.orange,
     fontSize: 14,
-    color: '#212529',
-    marginBottom: 15,
-    lineHeight: 20,
+    fontWeight: '900',
   },
-  postActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    borderTopWidth: 1,
-    borderTopColor: '#E9ECEF',
-    paddingTop: 10,
-  },
-  postAction: {
-    flexDirection: 'row',
+  infoCard: {
     alignItems: 'center',
+    backgroundColor: colors.charcoal,
+    borderColor: colors.graphite,
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 12,
+    padding: 16,
   },
-  postActionText: {
-    fontSize: 12,
-    color: '#6C757D',
-    marginLeft: 5,
+  infoIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.graphite,
+    borderRadius: 8,
+    height: 46,
+    justifyContent: 'center',
+    marginRight: 12,
+    width: 46,
+  },
+  infoTextBox: {
+    flex: 1,
+  },
+  infoTitle: {
+    color: colors.white,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  infoText: {
+    color: colors.lightGray,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 4,
+  },
+  secondaryButton: {
+    alignItems: 'center',
+    backgroundColor: colors.yellow,
+    borderRadius: 8,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 10,
+    paddingVertical: 14,
+  },
+  secondaryButtonText: {
+    color: colors.black,
+    fontSize: 15,
+    fontWeight: '900',
+    marginLeft: 8,
   },
   bottomNav: {
-    position: 'absolute',
+    alignItems: 'center',
+    backgroundColor: colors.black,
+    borderTopColor: colors.graphite,
+    borderTopWidth: 1,
     bottom: 0,
-    left: 0,
-    right: 0,
+    elevation: 10,
     flexDirection: 'row',
     justifyContent: 'space-around',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    left: 0,
+    paddingHorizontal: 6,
     paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#E9ECEF',
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
+    position: 'absolute',
+    right: 0,
   },
   navItem: {
     alignItems: 'center',
+    borderRadius: 8,
+    flex: 1,
+    minHeight: 54,
+    justifyContent: 'center',
+    paddingVertical: 6,
+  },
+  navItemActive: {
+    backgroundColor: colors.yellow,
   },
   navText: {
-    fontSize: 11,
-    marginTop: 2,
-    color: '#6C757D',
+    color: colors.gray,
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 3,
   },
-  navTextInactive: {
-    color: '#ADB5BD',
+  navTextActive: {
+    color: colors.black,
+  },
+  overlay: {
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    flex: 1,
+  },
+  sidebar: {
+    backgroundColor: colors.black,
+    borderRightColor: colors.graphite,
+    borderRightWidth: 1,
+    flex: 1,
+    paddingHorizontal: 18,
+    paddingTop: 34,
+    width: 292,
+  },
+  sidebarBrand: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginBottom: 26,
+  },
+  sidebarLogo: {
+    alignItems: 'center',
+    backgroundColor: colors.yellow,
+    borderRadius: 8,
+    height: 52,
+    justifyContent: 'center',
+    marginRight: 12,
+    width: 52,
+  },
+  sidebarTitle: {
+    color: colors.white,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  sidebarSubtitle: {
+    color: colors.gray,
+    fontSize: 12,
+    marginTop: 3,
+  },
+  sidebarItem: {
+    alignItems: 'center',
+    borderRadius: 8,
+    flexDirection: 'row',
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 13,
+  },
+  sidebarItemActive: {
+    backgroundColor: colors.yellow,
+  },
+  sidebarText: {
+    color: colors.lightGray,
+    fontSize: 15,
+    fontWeight: '700',
+    marginLeft: 12,
+  },
+  sidebarTextActive: {
+    color: colors.black,
+  },
+  sidebarFooter: {
+    borderTopColor: colors.graphite,
+    borderTopWidth: 1,
+    marginTop: 'auto',
+    paddingBottom: 24,
+    paddingTop: 16,
+  },
+  logoutFullButton: {
+    alignItems: 'center',
+    backgroundColor: colors.orange,
+    borderRadius: 8,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    paddingVertical: 14,
+  },
+  logoutFullButtonText: {
+    color: colors.black,
+    fontSize: 15,
+    fontWeight: '900',
+    marginLeft: 8,
   },
 });

@@ -9,7 +9,7 @@ export default function ErrorMessage({ message }) {
 
 const styles = StyleSheet.create({
   error: {
-    color: '#F44336',
+    color: '#FF5A4E',
     fontSize: 12,
     marginBottom: 10,
     marginLeft: 5,

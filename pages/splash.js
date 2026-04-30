@@ -30,12 +30,13 @@ const style = StyleSheet.create({
     flex:1,
     justifyContent:"center",
     alignItems:"center",
-    backgroundColor:'#F8F9FA',
+    backgroundColor:'#111111',
     },
 
     imglogo: {
-        height: 350,
-        width: 350, 
+        height: 260,
+        width: 260,
+        borderRadius: 8,
     }
 })
 

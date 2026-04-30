@@ -8,14 +8,15 @@ export default function Input({
   secureTextEntry,
   keyboardType,
   maxLength,
+  style,
   editable = true,
   ...props 
 }) {
   return (
     <TextInput
-      style={[styles.input, !editable && styles.inputDisabled]}
+      style={[styles.input, style, !editable && styles.inputDisabled]}
       placeholder={placeholder}
-      placeholderTextColor="#999"
+      placeholderTextColor="#8A8A8A"
       value={value}
       onChangeText={onChangeText}
       secureTextEntry={secureTextEntry}
@@ -30,16 +31,16 @@ export default function Input({
 const styles = StyleSheet.create({
   input: {
     height: 50,
-    borderWidth: 1,
-    borderColor: '#ddd',
+    borderWidth: 0,
     borderRadius: 8,
     paddingHorizontal: 15,
     marginBottom: 5,
-    backgroundColor: '#fff',
+    backgroundColor: '#1C1C1C',
+    color: '#FFFFFF',
     fontSize: 16,
   },
   inputDisabled: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#2B2B2B',
     opacity: 0.7,
   },
 });

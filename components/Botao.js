@@ -26,7 +26,7 @@ export default function Botao({
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: '#6C757D',
+    backgroundColor: '#FFD23F',
     borderRadius: 8,
     paddingVertical: 15,
     alignItems: 'center',
@@ -40,8 +40,8 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: '#111111',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '800',
   },
 });
